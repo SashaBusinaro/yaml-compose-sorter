@@ -406,5 +406,24 @@ suite("Extension and VS Code Integration Test Suite", () => {
       assert.strictEqual(edits.length, 1);
       assert.strictEqual(edits[0].newText, "services:\n  app:\n    image: nginx\n");
     });
+
+    test("Out-of-range tabSize (> 16) falls back to 2 spaces instead of throwing", async () => {
+      const provider = new DockerComposeFormattingProvider();
+      const doc = await vscode.workspace.openTextDocument({
+        language: "yaml",
+        content: "services:\n  app:\n    image: nginx\n    container_name: app\n"
+      });
+
+      const edits = provider.provideDocumentFormattingEdits(
+        doc,
+        { insertSpaces: true, tabSize: 24 },
+        new vscode.CancellationTokenSource().token
+      );
+      assert.strictEqual(edits.length, 1);
+      assert.strictEqual(
+        edits[0].newText,
+        "services:\n  app:\n    container_name: app\n    image: nginx\n"
+      );
+    });
   });
 });

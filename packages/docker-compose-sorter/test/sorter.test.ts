@@ -1704,6 +1704,30 @@ services: {}
         assert.strictEqual(twice, once);
         assert.strictEqual(once, input);
       });
+
+      test("Explicit document-end marker (...) on empty trailing document is preserved", () => {
+        const input = "services:\n  web:\n    image: nginx\n---\n...\n";
+        const once = sortCompose(input);
+        const twice = sortCompose(once);
+        assert.strictEqual(twice, once);
+        assert.ok(once.includes("..."), "Expected explicit ... document-end marker to survive");
+      });
+
+      test("Reordering a commented top-level key to index 0 is single-pass idempotent", () => {
+        const input = 'services:\n  web:\n    image: nginx\n\n# Version comment\nversion: "3.8"\n';
+        const once = sortCompose(input);
+        const twice = sortCompose(once);
+        assert.strictEqual(twice, once);
+        assert.ok(once.includes("# Version comment"));
+      });
+
+      test("Removing uncommented version above a commented services key is single-pass idempotent", () => {
+        const input = 'version: "3.8"\n# Services section\nservices:\n  web:\n    image: nginx\n';
+        const once = sortCompose(input, { removeVersionKey: true });
+        const twice = sortCompose(once, { removeVersionKey: true });
+        assert.strictEqual(twice, once);
+        assert.ok(once.includes("# Services section"));
+      });
     });
 
     suite("Public library API hardening [P0-6, P1-7, P1-8, P1-9, P1-10]", () => {

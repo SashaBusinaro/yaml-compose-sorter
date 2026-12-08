@@ -54,7 +54,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const fallbackIndent =
         editor.options.insertSpaces !== false &&
         Number.isInteger(parsedTabSize) &&
-        parsedTabSize > 0
+        parsedTabSize > 0 &&
+        parsedTabSize <= 16
           ? parsedTabSize
           : 2;
 
@@ -103,9 +104,12 @@ export class DockerComposeFormattingProvider implements vscode.DocumentFormattin
     }
 
     const text = document.getText();
-    // YAML forbids tab indentation, so fall back to 2 spaces when tabs are requested
+    // YAML forbids tab indentation, so fall back to 2 spaces when tabs or out-of-range sizes are requested
     const fallbackIndent =
-      options.insertSpaces && Number.isInteger(options.tabSize) && options.tabSize > 0
+      options.insertSpaces &&
+      Number.isInteger(options.tabSize) &&
+      options.tabSize > 0 &&
+      options.tabSize <= 16
         ? options.tabSize
         : 2;
 
@@ -136,7 +140,9 @@ export class DockerComposeFormattingProvider implements vscode.DocumentFormattin
     fallbackIndent: number
   ): { config: SorterConfig; indent: number } {
     if (document.uri.scheme === "file") {
-      const loaded = loadProjectConfig(document.uri.fsPath);
+      const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
+      const stopDir = workspaceFolder?.uri.fsPath;
+      const loaded = loadProjectConfig(document.uri.fsPath, stopDir ? { stopDir } : undefined);
       if (loaded !== null) {
         return {
           config: loaded.config,

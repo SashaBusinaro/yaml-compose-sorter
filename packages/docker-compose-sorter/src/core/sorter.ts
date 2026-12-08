@@ -139,7 +139,13 @@ export class DockerComposeSorter {
   }
 
   private static isEmptyBareDocument(doc: Document): boolean {
-    if (doc.comment || doc.commentBefore) {
+    if (
+      doc.comment ||
+      doc.commentBefore ||
+      doc.directives?.yaml?.explicit ||
+      (doc.directives?.tags &&
+        Object.keys(doc.directives.tags).some((handle) => handle !== "!" && handle !== "!!"))
+    ) {
       return false;
     }
     if (doc.contents === null) {
@@ -170,7 +176,9 @@ export class DockerComposeSorter {
     }
 
     if (this.isEmptyBareDocument(doc)) {
-      return doc.directives?.docStart ? "---\n" : "";
+      const start = doc.directives?.docStart ? "---\n" : "";
+      const end = doc.directives?.docEnd ? "...\n" : "";
+      return `${start}${end}`;
     }
 
     const stringifyOptions: ToStringOptions = {
@@ -224,6 +232,20 @@ export class DockerComposeSorter {
 
     // 5. Apply Spacing
     this.applySpacing(contents, config, groupKeyOrder, serviceInternalBlankLines);
+
+    // Normalize a leading comment on the first key of a bare document (no `---`)
+    // to `doc.commentBefore` so Run 1 matches the header classification on Run 2.
+    const firstKey = contents.items[0]?.key;
+    if (
+      !doc.commentBefore &&
+      !contents.commentBefore &&
+      !doc.directives?.docStart &&
+      isNode(firstKey) &&
+      firstKey.commentBefore
+    ) {
+      doc.commentBefore = firstKey.commentBefore;
+      firstKey.commentBefore = undefined;
+    }
 
     // 6. Serialize
     return doc.toString(stringifyOptions);

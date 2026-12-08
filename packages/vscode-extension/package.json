@@ -196,6 +196,6 @@
     "test:coverage": "vscode-test --coverage --coverage-reporter text --coverage-reporter lcov"
   },
   "dependencies": {
-    "docker-compose-sorter": "^1.1.2"
+    "docker-compose-sorter": "*"
   }
 }
