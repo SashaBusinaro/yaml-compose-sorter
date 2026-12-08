@@ -28,11 +28,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   unit-tests:
-    name: Unit Tests (${{ matrix.os }})
+    name: Unit Tests (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
+        node: [20, 22]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -40,7 +41,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: "npm"
 
       - name: Install Dependencies
@@ -48,6 +49,10 @@ jobs:
 
       - name: Run Unit Tests
         run: npm run test:unit
+
+      - name: Run Core Coverage
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run test:coverage -w packages/docker-compose-sorter
 
   test:
     name: test
@@ -77,9 +82,65 @@ jobs:
       - name: Compile
         run: npm run compile
 
-      - name: Run Integration Tests with Coverage
-        run: xvfb-run -a npm run test:coverage
+      - name: Run Integration Tests
+        run: xvfb-run -a npm run test:integration
 
       # Runs packaging validation to surface issues early in PRs
-      - name: Validate Packaging
-        run: npx @vscode/vsce package --out DockerComposeSorter.vsix
+      - name: Validate VSIX Packaging
+        working-directory: packages/vscode-extension
+        run: npx @vscode/vsce package --no-dependencies --out DockerComposeSorter.vsix
+
+      - name: Validate npm Package (CJS + ESM + CLI Smoke Test)
+        run: |
+          set -euo pipefail
+          SMOKE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SMOKE_DIR"' EXIT
+
+          TARBALL_NAME="$(npm pack -w packages/docker-compose-sorter --pack-destination "$SMOKE_DIR" | tail -n 1)"
+          cd "$SMOKE_DIR"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "$SMOKE_DIR/$TARBALL_NAME"
+
+          node -e '
+            const pkg = require("docker-compose-sorter");
+            for (const name of ["DockerComposeSorter", "sortCompose", "loadProjectConfig", "ComposeSortError", "ConfigError"]) {
+              if (typeof pkg[name] !== "function") {
+                throw new Error(`Missing CJS export: ${name}`);
+              }
+            }
+          '
+
+          node --input-type=module -e '
+            import {
+              DockerComposeSorter,
+              sortCompose,
+              loadProjectConfig,
+              ComposeSortError,
+              ConfigError
+            } from "docker-compose-sorter";
+            for (const [name, value] of Object.entries({
+              DockerComposeSorter,
+              sortCompose,
+              loadProjectConfig,
+              ComposeSortError,
+              ConfigError
+            })) {
+              if (typeof value !== "function") {
+                throw new Error(`Missing ESM export: ${name}`);
+              }
+            }
+          '
+
+          ./node_modules/.bin/docker-compose-sorter --version
+
+          FORMATTED="$(printf 'services:\n  web:\n    ports:\n      - "80:80"\n    image: nginx\n' | ./node_modules/.bin/docker-compose-sorter)"
+          EXPECTED="$(printf 'services:\n  web:\n    image: nginx\n    ports:\n      - "80:80"\n')"
+          test "$FORMATTED" = "$EXPECTED"
+
+          printf '%s\n' "$FORMATTED" | ./node_modules/.bin/docker-compose-sorter --check
+
+          set +e
+          printf 'services:\n  web:\n    ports:\n      - "80:80"\n    image: nginx\n' | ./node_modules/.bin/docker-compose-sorter --check
+          CHECK_EXIT=$?
+          set -e
+          test "$CHECK_EXIT" -eq 1
