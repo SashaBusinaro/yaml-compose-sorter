@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { DockerComposeSorter } from "../../core";
-import { createConfig, DEFAULT_SERVICE_KEY_GROUPS } from "../helpers";
+import { DockerComposeSorter } from "../src";
+import { createConfig, DEFAULT_SERVICE_KEY_GROUPS } from "./helpers";
 
 suite("Adversary Test Suite", () => {
   /*

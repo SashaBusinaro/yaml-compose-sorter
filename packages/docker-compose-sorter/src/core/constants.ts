@@ -1,6 +1,6 @@
 import { SorterConfig } from "./types";
 
-export const DEFAULT_TOP_LEVEL_KEY_ORDER: string[] = [
+export const DEFAULT_TOP_LEVEL_KEY_ORDER: readonly string[] = Object.freeze([
   "version",
   "name",
   "services",
@@ -8,9 +8,9 @@ export const DEFAULT_TOP_LEVEL_KEY_ORDER: string[] = [
   "networks",
   "configs",
   "secrets"
-];
+]);
 
-export const DEFAULT_SERVICE_KEY_ORDER: string[] = [
+export const DEFAULT_SERVICE_KEY_ORDER: readonly string[] = Object.freeze([
   "container_name",
   "image",
   "build",
@@ -24,27 +24,20 @@ export const DEFAULT_SERVICE_KEY_ORDER: string[] = [
   "networks",
   "labels",
   "healthcheck"
-];
+]);
 
-export const DEFAULT_SERVICE_KEY_GROUPS: string[][] = [
-  ["container_name"],
-  ["image", "build"],
-  ["restart", "depends_on"],
-  ["ports", "expose"],
-  ["volumes"],
-  ["environment", "env_file"],
-  ["networks"],
-  ["labels", "healthcheck"]
-];
+export const DEFAULT_SERVICE_KEY_GROUPS: readonly (readonly string[])[] = Object.freeze([
+  Object.freeze(["container_name"]),
+  Object.freeze(["image", "build"]),
+  Object.freeze(["restart", "depends_on"]),
+  Object.freeze(["ports", "expose"]),
+  Object.freeze(["volumes"]),
+  Object.freeze(["environment", "env_file"]),
+  Object.freeze(["networks"]),
+  Object.freeze(["labels", "healthcheck"])
+]);
 
-export const DEFAULT_TRANSFORMABLE_LIST_KEYS: readonly string[] = [
-  "environment",
-  "labels",
-  "extra_hosts",
-  "args"
-];
-
-export const DEFAULT_CONFIG: SorterConfig = {
+export const DEFAULT_CONFIG: Readonly<SorterConfig> = Object.freeze({
   topLevelKeyOrder: DEFAULT_TOP_LEVEL_KEY_ORDER,
   serviceKeyOrder: DEFAULT_SERVICE_KEY_ORDER,
   serviceKeyGroups: DEFAULT_SERVICE_KEY_GROUPS,
@@ -55,4 +48,4 @@ export const DEFAULT_CONFIG: SorterConfig = {
   addBlankLinesServices: true,
   removeVersionKey: false,
   transformKeyValueLists: false
-};
+});

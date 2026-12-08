@@ -1,0 +1,52 @@
+{
+  "name": "docker-compose-sorter",
+  "version": "1.1.2",
+  "description": "Standardize and sort Docker Compose YAML files while preserving comments and document structure",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "homepage": "https://github.com/SashaBusinaro/yaml-compose-sorter/blob/main/README.md",
+  "bugs": {
+    "url": "https://github.com/SashaBusinaro/yaml-compose-sorter/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SashaBusinaro/yaml-compose-sorter.git",
+    "directory": "packages/docker-compose-sorter"
+  },
+  "keywords": [
+    "docker",
+    "docker-compose",
+    "compose",
+    "yaml",
+    "yml",
+    "sorter",
+    "formatter"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema.json": "./schema.json"
+  },
+  "files": [
+    "dist",
+    "schema.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "test:compile": "tsc -p tsconfig.test.json",
+    "test": "npm run build && npm run test:compile && mocha --ui tdd out-test/test/sorter.test.js out-test/test/adversary.test.js out-test/test/config.test.js",
+    "test:coverage": "npm run build && npm run test:compile && c8 mocha --ui tdd out-test/test/sorter.test.js out-test/test/adversary.test.js out-test/test/config.test.js"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

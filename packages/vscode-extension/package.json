@@ -1,0 +1,201 @@
+{
+  "name": "yaml-compose-sorter",
+  "displayName": "Docker Compose Sorter",
+  "description": "Standardize and sort Docker Compose files in a consistent way",
+  "version": "1.1.2",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "license": "MIT",
+  "publisher": "SashaBusinaro",
+  "homepage": "https://github.com/SashaBusinaro/yaml-compose-sorter/blob/main/README.md",
+  "bugs": {
+    "url": "https://github.com/SashaBusinaro/yaml-compose-sorter/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SashaBusinaro/yaml-compose-sorter.git",
+    "directory": "packages/vscode-extension"
+  },
+  "keywords": [
+    "docker",
+    "dockercompose",
+    "docker-compose",
+    "compose",
+    "yaml",
+    "yml",
+    "sorting",
+    "formatting",
+    "organizer",
+    "devops",
+    "containers"
+  ],
+  "categories": [
+    "Formatters",
+    "Other"
+  ],
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#2B5797",
+    "theme": "dark"
+  },
+  "activationEvents": [
+    "onLanguage:yaml",
+    "onLanguage:dockercompose",
+    "onLanguage:plaintext",
+    "onLanguage:jinja",
+    "onLanguage:jinja-yaml"
+  ],
+  "main": "./dist/extension.js",
+  "pricing": "Free",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          ".compose-sorter.json",
+          "compose-sorter.json"
+        ],
+        "url": "./dist/schema.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "yaml-compose-sorter.sort",
+        "title": "Sort Docker Compose YAML"
+      }
+    ],
+    "configuration": {
+      "title": "Docker Compose Sorter",
+      "properties": {
+        "yaml-compose-sorter.topLevelKeyOrder": {
+          "type": "array",
+          "default": [
+            "version",
+            "name",
+            "services",
+            "volumes",
+            "networks",
+            "configs",
+            "secrets"
+          ],
+          "description": "Order of top-level keys in Docker Compose files"
+        },
+        "yaml-compose-sorter.serviceKeyOrder": {
+          "type": "array",
+          "default": [
+            "container_name",
+            "image",
+            "build",
+            "restart",
+            "depends_on",
+            "ports",
+            "expose",
+            "volumes",
+            "environment",
+            "env_file",
+            "networks",
+            "labels",
+            "healthcheck"
+          ],
+          "description": "Order of keys within each service definition"
+        },
+        "yaml-compose-sorter.serviceKeyGroups": {
+          "type": "array",
+          "default": [
+            [
+              "container_name"
+            ],
+            [
+              "image",
+              "build"
+            ],
+            [
+              "restart",
+              "depends_on"
+            ],
+            [
+              "ports",
+              "expose"
+            ],
+            [
+              "volumes"
+            ],
+            [
+              "environment",
+              "env_file"
+            ],
+            [
+              "networks"
+            ],
+            [
+              "labels",
+              "healthcheck"
+            ]
+          ],
+          "description": "Ordered groups of service keys. Used when useServiceKeyGroups is enabled, with blank lines between populated groups.",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "yaml-compose-sorter.useServiceKeyGroups": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use service key groups instead of serviceKeyOrder when groups are configured"
+        },
+        "yaml-compose-sorter.preserveBlankLinesWithinServiceKeyGroups": {
+          "type": "boolean",
+          "default": true,
+          "description": "Preserve blank lines within configured service-key groups and between unknown service keys"
+        },
+        "yaml-compose-sorter.addDocumentSeparator": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically add '---' document separator at the beginning of YAML files"
+        },
+        "yaml-compose-sorter.addBlankLinesBetweenTopLevelKeys": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add blank lines between top-level keys for better readability"
+        },
+        "yaml-compose-sorter.removeVersionKey": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically remove the 'version' key from Docker Compose files"
+        },
+        "yaml-compose-sorter.transformKeyValueLists": {
+          "type": "boolean",
+          "default": false,
+          "description": "Transform arrays of key=value strings into standard YAML key-value maps"
+        },
+        "yaml-compose-sorter.addBlankLinesBetweenServices": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add blank lines between services in the services section for better readability"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run bundle:prod",
+    "bundle": "node esbuild.mjs",
+    "bundle:prod": "node esbuild.mjs --production",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run bundle && tsc -p tsconfig.test.json",
+    "test": "vscode-test",
+    "test:coverage": "vscode-test --coverage --coverage-reporter text --coverage-reporter lcov"
+  },
+  "dependencies": {
+    "docker-compose-sorter": "^1.1.2"
+  }
+}

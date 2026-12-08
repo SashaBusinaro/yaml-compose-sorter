@@ -1,7 +1,7 @@
 export interface SorterConfig {
-  topLevelKeyOrder: string[];
-  serviceKeyOrder: string[];
-  serviceKeyGroups?: string[][];
+  topLevelKeyOrder: readonly string[];
+  serviceKeyOrder: readonly string[];
+  serviceKeyGroups?: readonly (readonly string[])[];
   useServiceKeyGroups: boolean;
   preserveBlankLinesWithinServiceKeyGroups: boolean;
   addDocumentSeparator: boolean;

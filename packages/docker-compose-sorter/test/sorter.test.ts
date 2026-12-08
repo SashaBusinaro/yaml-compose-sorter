@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import * as yaml from "yaml";
-import { DockerComposeSorter, SorterConfig } from "../../core";
-import { cleanConfig, DEFAULT_SERVICE_KEY_GROUPS } from "../helpers";
+import {
+  ComposeSortError,
+  DEFAULT_CONFIG,
+  DEFAULT_SERVICE_KEY_GROUPS as CORE_DEFAULT_SERVICE_KEY_GROUPS,
+  DEFAULT_SERVICE_KEY_ORDER,
+  DEFAULT_TOP_LEVEL_KEY_ORDER,
+  DockerComposeSorter,
+  resolveSorterConfig,
+  sortCompose,
+  SorterConfig
+} from "../src";
+import { cleanConfig, DEFAULT_SERVICE_KEY_GROUPS } from "./helpers";
 
 suite("DockerComposeSorter Test Suite", () => {
   suite("Document header regressions", () => {
@@ -1437,5 +1447,489 @@ services:
     );
     assert.ok(result.includes("image: node:20"));
     assert.ok(result.includes("[ complex, key ]") || result.includes("[complex, key]"));
+  });
+
+  /*
+   * ==========================================
+   * 13. Phase 0 Engine Hardening Regressions
+   * ==========================================
+   */
+  suite("Phase 0 engine hardening regressions", () => {
+    suite("UTF-8 BOM handling [P0-1]", () => {
+      test("Preserves BOM on map root and sorts keys idempotently", () => {
+        const input = '\uFEFFservices: {}\nversion: "3.8"\n';
+        const once = DockerComposeSorter.sort(input);
+        assert.ok(once.startsWith("\uFEFF"), "Expected output to preserve leading BOM");
+        assert.ok(once.indexOf("version:") < once.indexOf("services:"));
+        assert.strictEqual(DockerComposeSorter.sort(once), once);
+      });
+
+      test("Does not throw on BOM-prefixed sequence root and preserves BOM", () => {
+        const input = "\uFEFF- a\n- b\n";
+        const result = DockerComposeSorter.sort(input);
+        assert.strictEqual(result, input);
+      });
+
+      test("Preserves BOM on empty document and BOM + CRLF document", () => {
+        assert.strictEqual(DockerComposeSorter.sort("\uFEFF"), "\uFEFF");
+        const crlfInput = '\uFEFFservices: {}\r\nversion: "3.8"\r\n';
+        const result = DockerComposeSorter.sort(crlfInput);
+        assert.ok(result.startsWith('\uFEFFversion: "3.8"\r\n\r\nservices: {}\r\n'));
+        assert.strictEqual(DockerComposeSorter.sort(result), result);
+      });
+    });
+
+    suite("Shared anchor guard in transformKeyValueLists [P0-2]", () => {
+      const config = cleanConfig({ transformKeyValueLists: true });
+
+      test("Refuses to convert anchored sequence shared with non-transformable command key", () => {
+        const input = `x-args: &shared
+  - FOO=bar
+
+services:
+  app:
+    command: *shared
+    environment: *shared
+`;
+        const result = DockerComposeSorter.sort(input, config);
+        const parsed = yaml.parse(result);
+        assert.ok(Array.isArray(parsed.services.app.command), "command must remain an array");
+        assert.deepStrictEqual(parsed.services.app.command, ["FOO=bar"]);
+        assert.deepStrictEqual(parsed.services.app.environment, ["FOO=bar"]);
+        assert.strictEqual(DockerComposeSorter.sort(result, config), result);
+      });
+
+      test("Refuses to convert anchored sequence shared with an unrelated x-* alias", () => {
+        const input = `x-args: &shared
+  - FOO=bar
+x-copy: *shared
+
+services:
+  app:
+    environment: *shared
+`;
+        const result = DockerComposeSorter.sort(input, config);
+        const parsed = yaml.parse(result);
+        assert.ok(Array.isArray(parsed["x-copy"]), "x-copy must remain an array");
+        assert.deepStrictEqual(parsed.services.app.environment, ["FOO=bar"]);
+        assert.strictEqual(DockerComposeSorter.sort(result, config), result);
+      });
+
+      test("Refuses to convert sequence anchored on a non-transformable key", () => {
+        const input = `services:
+  a:
+    command: &shared
+      - FOO=bar
+  b:
+    environment: *shared
+`;
+        const result = DockerComposeSorter.sort(input, config);
+        const parsed = yaml.parse(result);
+        assert.ok(Array.isArray(parsed.services.a.command), "services.a.command must stay array");
+        assert.deepStrictEqual(parsed.services.b.environment, ["FOO=bar"]);
+        assert.strictEqual(DockerComposeSorter.sort(result, config), result);
+      });
+
+      test("Refuses to convert sequence anchored on environment when aliased by command", () => {
+        const input = `services:
+  a:
+    environment: &shared
+      - FOO=bar
+  b:
+    command: *shared
+`;
+        const result = DockerComposeSorter.sort(input, config);
+        const parsed = yaml.parse(result);
+        assert.ok(Array.isArray(parsed.services.b.command), "services.b.command must stay array");
+        assert.deepStrictEqual(parsed.services.a.environment, ["FOO=bar"]);
+        assert.strictEqual(DockerComposeSorter.sort(result, config), result);
+      });
+    });
+
+    suite("Intra-map anchor/alias dependency ordering [P0-3]", () => {
+      test("Prioritizes <<: *common above environment: *env referencing root anchors", () => {
+        const input = `x-common: &common
+  restart: always
+x-env: &env
+  A: "1"
+
+services:
+  web:
+    environment: *env
+    image: nginx
+    <<: *common
+`;
+        const result = DockerComposeSorter.sort(input);
+        const web = result.slice(result.indexOf("  web:"));
+        assert.ok(web.indexOf("<<: *common") < web.indexOf("image: nginx"));
+        assert.ok(web.indexOf("image: nginx") < web.indexOf("environment: *env"));
+        assert.deepStrictEqual(
+          yaml.parse(result, { merge: true }),
+          yaml.parse(input, { merge: true })
+        );
+        assert.strictEqual(DockerComposeSorter.sort(result), result);
+      });
+
+      test("Keeps service key groups contiguous when keys reference root anchors", () => {
+        const input = `x-env: &env
+  A: "1"
+x-lbl: &lbl
+  app: web
+
+services:
+  web:
+    labels: *lbl
+    env_file: .env
+    environment: *env
+    healthcheck:
+      test: ["CMD", "true"]
+`;
+        const config = cleanConfig({ useServiceKeyGroups: true });
+        const result = DockerComposeSorter.sort(input, config);
+        const web = result.slice(result.indexOf("  web:"));
+        assert.ok(web.indexOf("environment: *env") < web.indexOf("env_file: .env"));
+        assert.ok(web.indexOf("env_file: .env") < web.indexOf("labels: *lbl"));
+        assert.ok(web.indexOf("labels: *lbl") < web.indexOf("healthcheck:"));
+        assert.ok(web.includes("environment: *env\n    env_file: .env\n\n    labels: *lbl"));
+        assert.strictEqual(DockerComposeSorter.sort(result, config), result);
+      });
+
+      test("Preserves order when an alias precedes a shadowed anchor redefinition", () => {
+        const input = `x-root: &env
+  FROM: root
+
+services:
+  web:
+    environment: *env
+    x-shadow: &env
+      FROM: local
+    image: nginx
+`;
+        const result = DockerComposeSorter.sort(input);
+        const parsed = yaml.parse(result);
+        assert.strictEqual(parsed.services.web.environment.FROM, "root");
+        assert.strictEqual(parsed.services.web["x-shadow"].FROM, "local");
+        assert.strictEqual(DockerComposeSorter.sort(result), result);
+      });
+    });
+
+    suite("removeVersionKey comment-rescue idempotency [P0-4]", () => {
+      test("Is strictly idempotent on Run 1 when top version has inline comment without file header", () => {
+        const input = `version: "3.8" # old version
+services: {}
+networks: {}
+`;
+        const config = cleanConfig({ removeVersionKey: true });
+        const once = DockerComposeSorter.sort(input, config);
+        const twice = DockerComposeSorter.sort(once, config);
+        assert.strictEqual(twice, once);
+        assert.ok(once.includes("# old version"));
+        assert.ok(!once.includes("version:"));
+      });
+
+      test("Does not teleport bottom-of-file version comment above preceding x-* blocks", () => {
+        const input = `x-common: &common
+  restart: always
+
+services:
+  web:
+    <<: *common
+    image: nginx
+
+# legacy version note
+version: "3.8"
+`;
+        const config = cleanConfig({ removeVersionKey: true });
+        const once = DockerComposeSorter.sort(input, config);
+        const twice = DockerComposeSorter.sort(once, config);
+        assert.strictEqual(twice, once);
+        assert.ok(once.includes("# legacy version note"));
+        assert.ok(
+          once.indexOf("x-common: &common") < once.indexOf("# legacy version note"),
+          "Expected bottom version comment to stay below x-common"
+        );
+      });
+
+      test("Attaches mid-file version comment to following sibling instead of top of file", () => {
+        const input = `x-common: &common
+  restart: always
+# old version
+version: "3.8"
+services: {}
+`;
+        const config = cleanConfig({ removeVersionKey: true });
+        const once = DockerComposeSorter.sort(input, config);
+        const twice = DockerComposeSorter.sort(once, config);
+        assert.strictEqual(twice, once);
+        assert.ok(once.indexOf("x-common: &common") < once.indexOf("# old version"));
+        assert.ok(once.indexOf("# old version") < once.indexOf("services:"));
+      });
+
+      test("Is idempotent with removeVersionKey and addDocumentSeparator together", () => {
+        const input = `version: "3.8" # old version
+services: {}
+`;
+        const config = cleanConfig({ removeVersionKey: true, addDocumentSeparator: true });
+        const once = DockerComposeSorter.sort(input, config);
+        const twice = DockerComposeSorter.sort(once, config);
+        assert.strictEqual(twice, once);
+        assert.ok(once.startsWith("---\n# old version\nservices: {}\n"));
+      });
+    });
+
+    suite("Empty multi-document newline accumulation [P0-5]", () => {
+      test("Trailing empty document after --- is strictly idempotent", () => {
+        const input = "services:\n  web:\n    image: nginx\n---\n";
+        let current = DockerComposeSorter.sort(input);
+        assert.strictEqual(current, input);
+        for (let i = 0; i < 4; i++) {
+          const next = DockerComposeSorter.sort(current);
+          assert.strictEqual(next, current, `Diverged on run ${i + 2}`);
+          current = next;
+        }
+      });
+
+      test("Intermediate empty document between --- separators is strictly idempotent", () => {
+        const input = "services: {}\n---\n---\nnetworks: {}\n";
+        const once = DockerComposeSorter.sort(input);
+        const twice = DockerComposeSorter.sort(once);
+        assert.strictEqual(twice, once);
+        assert.strictEqual(once, input);
+      });
+
+      test("Explicit null document in multi-document stream is preserved", () => {
+        const input = "services: {}\n---\nnull\n";
+        const once = DockerComposeSorter.sort(input);
+        const twice = DockerComposeSorter.sort(once);
+        assert.strictEqual(twice, once);
+        assert.strictEqual(once, input);
+      });
+    });
+
+    suite("Public library API hardening [P0-6, P1-7, P1-8, P1-9, P1-10]", () => {
+      test("DockerComposeSorter.sort and sortCompose accept omitted or partial config", () => {
+        const input = 'services: {}\nversion: "3.8"\n';
+        const defaultResult = DockerComposeSorter.sort(input);
+        assert.strictEqual(defaultResult, 'version: "3.8"\n\nservices: {}\n');
+        assert.strictEqual(sortCompose(input), defaultResult);
+
+        const partialResult = sortCompose(input, { removeVersionKey: true });
+        assert.strictEqual(partialResult, "services: {}\n");
+      });
+
+      test("resolveSorterConfig merges partial overrides with defaults", () => {
+        assert.strictEqual(resolveSorterConfig(), DEFAULT_CONFIG);
+        const merged = resolveSorterConfig({
+          removeVersionKey: true,
+          addBlankLinesTopLevel: false
+        });
+        assert.strictEqual(merged.removeVersionKey, true);
+        assert.strictEqual(merged.addBlankLinesTopLevel, false);
+        assert.strictEqual(merged.addBlankLinesServices, DEFAULT_CONFIG.addBlankLinesServices);
+        assert.deepStrictEqual(merged.topLevelKeyOrder, DEFAULT_CONFIG.topLevelKeyOrder);
+      });
+
+      test("Validates indent before early returns", () => {
+        for (const badIndent of [0, -2, 2.5, Number.NaN, 17, Number.POSITIVE_INFINITY]) {
+          assert.throws(() => DockerComposeSorter.sort("", {}, badIndent), RangeError);
+          assert.throws(() => DockerComposeSorter.sort("- a\n- b\n", {}, badIndent), RangeError);
+          assert.throws(() => sortCompose("services: {}\n", {}, badIndent), RangeError);
+        }
+        assert.strictEqual(
+          sortCompose("services:\n  web:\n    image: nginx\n", {}, 1),
+          "services:\n web:\n  image: nginx\n"
+        );
+        assert.doesNotThrow(() => sortCompose("services: {}\n", {}, 16));
+      });
+
+      test("Default constants and config are deeply frozen", () => {
+        assert.ok(Object.isFrozen(DEFAULT_CONFIG));
+        assert.ok(Object.isFrozen(DEFAULT_TOP_LEVEL_KEY_ORDER));
+        assert.ok(Object.isFrozen(DEFAULT_SERVICE_KEY_ORDER));
+        assert.ok(Object.isFrozen(CORE_DEFAULT_SERVICE_KEY_GROUPS));
+        for (const group of CORE_DEFAULT_SERVICE_KEY_GROUPS) {
+          assert.ok(Object.isFrozen(group));
+        }
+      });
+
+      test("Throws structured ComposeSortError with line, column, code, and cause on invalid YAML", () => {
+        const input = "services:\n  web:\n    ports: [80\n";
+        let caught: unknown;
+        try {
+          sortCompose(input);
+        } catch (err) {
+          caught = err;
+        }
+        assert.ok(caught instanceof Error);
+        assert.ok(caught instanceof ComposeSortError);
+        assert.match(caught.message, /^Invalid YAML: /);
+        assert.strictEqual(typeof caught.line, "number");
+        assert.strictEqual(typeof caught.column, "number");
+        assert.strictEqual(typeof caught.code, "string");
+        assert.ok(caught.cause !== undefined);
+      });
+    });
+
+    suite("Group internal blank lines [P1-1]", () => {
+      test("Does not shift blank line to earlier keys inside an already-sorted 3+ key group", () => {
+        const input = `services:
+  app:
+    image: nginx
+
+    apple: 1
+    banana: 2
+
+    cherry: 3
+`;
+        const config = cleanConfig({
+          useServiceKeyGroups: true,
+          preserveBlankLinesWithinServiceKeyGroups: true
+        });
+        const once = DockerComposeSorter.sort(input, config);
+        assert.strictEqual(once, input);
+        assert.strictEqual(DockerComposeSorter.sort(once, config), once);
+      });
+
+      test("Strips intra-group trailing comment blank lines when preserveBlankLinesWithinServiceKeyGroups=false", () => {
+        const input = `services:
+  app:
+    environment:
+      - A=1
+      # end of env
+
+    env_file: .env
+`;
+        const config = cleanConfig({
+          useServiceKeyGroups: true,
+          preserveBlankLinesWithinServiceKeyGroups: false,
+          serviceKeyGroups: [["environment", "env_file"]]
+        });
+        const once = DockerComposeSorter.sort(input, config);
+        assert.ok(once.includes("# end of env\n    env_file: .env"));
+        assert.ok(!once.includes("# end of env\n\n    env_file: .env"));
+        assert.strictEqual(DockerComposeSorter.sort(once, config), once);
+      });
+    });
+
+    suite("Post-separator and multi-paragraph headers [P1-2]", () => {
+      test("Splits post-separator header from adjacent first-key comment", () => {
+        const input = `---
+# Document header
+
+# Services note
+services: {}
+version: "3.8"
+`;
+        const once = DockerComposeSorter.sort(input);
+        assert.ok(
+          once.startsWith(
+            '---\n# Document header\n\nversion: "3.8"\n\n# Services note\nservices: {}\n'
+          )
+        );
+        assert.strictEqual(DockerComposeSorter.sort(once), once);
+      });
+
+      test("Keeps multi-paragraph file header together and attaches only final block to first key", () => {
+        const input = `# Header paragraph 1
+
+# Header paragraph 2
+
+# Services note
+services: {}
+version: "3.8"
+`;
+        const once = DockerComposeSorter.sort(input);
+        assert.ok(
+          once.startsWith(
+            '# Header paragraph 1\n\n# Header paragraph 2\n\nversion: "3.8"\n\n# Services note\nservices: {}\n'
+          )
+        );
+        assert.strictEqual(DockerComposeSorter.sort(once), once);
+      });
+
+      test("Keeps multi-paragraph post-separator header together and idempotent across reordering", () => {
+        const input = `---
+# Header 1
+
+# Header 2
+
+# Services note
+services: {}
+version: "3.8"
+`;
+        const once = DockerComposeSorter.sort(input);
+        assert.ok(
+          once.startsWith(
+            '---\n# Header 1\n\n# Header 2\n\nversion: "3.8"\n\n# Services note\nservices: {}\n'
+          )
+        );
+        assert.strictEqual(DockerComposeSorter.sort(once), once);
+
+        const reordered = DockerComposeSorter.sort(once, {
+          topLevelKeyOrder: ["services", "version"]
+        });
+        assert.ok(
+          reordered.startsWith("---\n# Header 1\n\n# Header 2\n\n# Services note\nservices: {}")
+        );
+      });
+    });
+
+    suite("Deterministic codepoint fallback sorting [P1-3]", () => {
+      test("Sorts unknown keys in deterministic codepoint order in flat and grouped modes", () => {
+        const input = `services:
+  app:
+    ä_key: 1
+    z_key: 2
+    a_key: 3
+    Z_key: 4
+`;
+        for (const useServiceKeyGroups of [false, true]) {
+          const result = sortCompose(input, { useServiceKeyGroups });
+          const app = result.slice(result.indexOf("  app:"));
+          assert.ok(app.indexOf("Z_key:") < app.indexOf("a_key:"));
+          assert.ok(app.indexOf("a_key:") < app.indexOf("z_key:"));
+          assert.ok(app.indexOf("z_key:") < app.indexOf("ä_key:"));
+        }
+      });
+    });
+
+    suite("Consistent addBlankLinesServices=false and addBlankLinesTopLevel=false [P1-4]", () => {
+      test("addBlankLinesServices=false removes existing blank lines and comment blanks between services", () => {
+        const input = `services:
+  web:
+    image: nginx
+    # end of web
+
+  api:
+    image: node
+
+  worker:
+    image: redis
+`;
+        const config = cleanConfig({ addBlankLinesServices: false });
+        const once = DockerComposeSorter.sort(input, config);
+        assert.ok(once.includes("# end of web\n  api:"));
+        assert.ok(once.includes("image: node\n  worker:"));
+        assert.ok(!once.includes("\n\n  api:"));
+        assert.ok(!once.includes("\n\n  worker:"));
+        assert.strictEqual(DockerComposeSorter.sort(once, config), once);
+      });
+
+      test("addBlankLinesTopLevel=false removes trailing comment boundary blanks between sections", () => {
+        const input = `services:
+  web:
+    image: nginx
+    # end of services
+
+networks:
+  default: {}
+`;
+        const config = cleanConfig({ addBlankLinesTopLevel: false });
+        const once = DockerComposeSorter.sort(input, config);
+        assert.ok(once.includes("# end of services\nnetworks:"));
+        assert.ok(!once.includes("# end of services\n\nnetworks:"));
+        assert.strictEqual(DockerComposeSorter.sort(once, config), once);
+      });
+    });
   });
 });
