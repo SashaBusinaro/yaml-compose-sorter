@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1](https://github.com/SashaBusinaro/docker-compose-sorter/compare/v1.2.0...v1.2.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* make Marketplace extension icon background transparent ([#78](https://github.com/SashaBusinaro/docker-compose-sorter/issues/78)) ([ad32e5f](https://github.com/SashaBusinaro/docker-compose-sorter/commit/ad32e5fadcf96c6b3581b6f27dc028cb343dc47b))
+
 ## [1.2.0](https://github.com/SashaBusinaro/docker-compose-sorter/compare/v1.1.2...v1.2.0) (2026-12-10)
 
 
