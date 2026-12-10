@@ -36,7 +36,7 @@
   ],
   "icon": "images/icon.png",
   "galleryBanner": {
-    "color": "#2B5797",
+    "color": "#0D1117",
     "theme": "dark"
   },
   "activationEvents": [
