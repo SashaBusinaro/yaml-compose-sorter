@@ -1,7 +1,8 @@
 <div align="center">
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/SashaBusinaro.yaml-compose-sorter?style=flat-square&label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
-[![VS Marketplace Installs](https://img.shields.io/visual-studio-marketplace/i/SashaBusinaro.yaml-compose-sorter?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/SashaBusinaro.yaml-compose-sorter.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
+[![VS Marketplace Installs](https://vsmarketplacebadges.dev/installs-short/SashaBusinaro.yaml-compose-sorter.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
+[![VS Marketplace Rating](https://vsmarketplacebadges.dev/rating-short/SashaBusinaro.yaml-compose-sorter.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
 [![CI](https://img.shields.io/github/actions/workflow/status/SashaBusinaro/yaml-compose-sorter/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/SashaBusinaro/yaml-compose-sorter/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/SashaBusinaro/yaml-compose-sorter?style=flat-square)](LICENSE)
 
