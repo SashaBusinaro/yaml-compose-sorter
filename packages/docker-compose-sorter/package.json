@@ -1,6 +1,6 @@
 {
   "name": "docker-compose-sorter",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Standardize and sort Docker Compose YAML files while preserving comments and document structure",
   "license": "MIT",
   "engines": {
