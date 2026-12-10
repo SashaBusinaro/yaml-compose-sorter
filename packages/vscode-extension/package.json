@@ -8,13 +8,13 @@
   },
   "license": "MIT",
   "publisher": "SashaBusinaro",
-  "homepage": "https://github.com/SashaBusinaro/yaml-compose-sorter/blob/main/README.md",
+  "homepage": "https://github.com/SashaBusinaro/docker-compose-sorter/blob/main/README.md",
   "bugs": {
-    "url": "https://github.com/SashaBusinaro/yaml-compose-sorter/issues"
+    "url": "https://github.com/SashaBusinaro/docker-compose-sorter/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/SashaBusinaro/yaml-compose-sorter.git",
+    "url": "https://github.com/SashaBusinaro/docker-compose-sorter.git",
     "directory": "packages/vscode-extension"
   },
   "keywords": [

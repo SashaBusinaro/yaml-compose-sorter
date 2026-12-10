@@ -1,7 +1,7 @@
 # docker-compose-sorter
 
-[![CI](https://img.shields.io/github/actions/workflow/status/SashaBusinaro/yaml-compose-sorter/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/SashaBusinaro/yaml-compose-sorter/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/SashaBusinaro/yaml-compose-sorter?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/SashaBusinaro/docker-compose-sorter/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/SashaBusinaro/docker-compose-sorter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/SashaBusinaro/docker-compose-sorter?style=flat-square)](LICENSE)
 
 Standalone CLI and Node.js library for sorting and formatting Docker Compose YAML files while preserving comments, anchors, merge keys, multi-document streams, and line endings.
 

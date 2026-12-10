@@ -3,8 +3,8 @@
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/SashaBusinaro.yaml-compose-sorter.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
 [![VS Marketplace Installs](https://vsmarketplacebadges.dev/installs-short/SashaBusinaro.yaml-compose-sorter.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
 [![VS Marketplace Rating](https://vsmarketplacebadges.dev/rating-short/SashaBusinaro.yaml-compose-sorter.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=SashaBusinaro.yaml-compose-sorter)
-[![CI](https://img.shields.io/github/actions/workflow/status/SashaBusinaro/yaml-compose-sorter/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/SashaBusinaro/yaml-compose-sorter/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/SashaBusinaro/yaml-compose-sorter?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/SashaBusinaro/docker-compose-sorter/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/SashaBusinaro/docker-compose-sorter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/SashaBusinaro/docker-compose-sorter?style=flat-square)](LICENSE)
 
 </div>
 
@@ -12,7 +12,7 @@
 
 A VS Code extension that sorts and formats Docker Compose YAML files while keeping comments, anchors, and document structure intact.
 
-> Also available as a standalone CLI and Node.js library on npm: [`docker-compose-sorter`](https://github.com/SashaBusinaro/yaml-compose-sorter/blob/main/packages/docker-compose-sorter/README.md).
+> Also available as a standalone CLI and Node.js library on npm: [`docker-compose-sorter`](https://github.com/SashaBusinaro/docker-compose-sorter/blob/main/packages/docker-compose-sorter/README.md).
 
 ![Example](images/example.png)
 
@@ -58,7 +58,7 @@ To share the same rules across VS Code and CI, add a `.compose-sorter.json` (or 
 }
 ```
 
-- **Discovery and precedence**: The extension walks upward from the active file's directory and stops at the workspace folder root. When a valid project config is found, it overrides personal VS Code `yaml-compose-sorter.*` settings (merging with defaults) so editor output matches the [`docker-compose-sorter` CLI](https://github.com/SashaBusinaro/yaml-compose-sorter/blob/main/packages/docker-compose-sorter/README.md). If `indent` is omitted, the editor's `tabSize` is used.
+- **Discovery and precedence**: The extension walks upward from the active file's directory and stops at the workspace folder root. When a valid project config is found, it overrides personal VS Code `yaml-compose-sorter.*` settings (merging with defaults) so editor output matches the [`docker-compose-sorter` CLI](https://github.com/SashaBusinaro/docker-compose-sorter/blob/main/packages/docker-compose-sorter/README.md). If `indent` is omitted, the editor's `tabSize` is used.
 - **Invalid config**: If a project config exists on disk but has invalid JSON, unknown keys, or wrong types, formatting is aborted rather than falling back to defaults. Format-on-Save logs the error to the `Docker Compose Sorter` Output Channel without popups; the manual **Sort Docker Compose YAML** command also shows an error notification.
 - **Fallback**: When no project config is found (or for untitled and virtual workspace files), the extension uses VS Code `yaml-compose-sorter.*` settings.
 
@@ -155,4 +155,4 @@ labels:
 
 ## Release notes
 
-See [CHANGELOG.md](https://github.com/SashaBusinaro/yaml-compose-sorter/blob/main/CHANGELOG.md).
+See [CHANGELOG.md](https://github.com/SashaBusinaro/docker-compose-sorter/blob/main/CHANGELOG.md).
