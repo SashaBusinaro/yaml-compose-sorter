@@ -12,6 +12,4 @@ tsconfig*.json
 **/*.map
 **/*.ts
 *.vsix
-images/preview.gif
-images/logo.png
 **/.DS_Store
