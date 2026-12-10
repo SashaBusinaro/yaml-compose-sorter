@@ -1,5 +1,7 @@
 out
+out-test
 dist
+*.tsbuildinfo
 node_modules
 .vscode-test/
 .github/instructions

@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Docker Compose Sorter Configuration",
+  "description": "Project configuration for Docker Compose Sorter (.compose-sorter.json / compose-sorter.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI for editor validation and autocomplete."
+    },
+    "indent": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16,
+      "default": 2,
+      "description": "Number of spaces to use for YAML indentation."
+    },
+    "topLevelKeyOrder": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": ["version", "name", "services", "volumes", "networks", "configs", "secrets"],
+      "description": "Order of top-level keys in Docker Compose files."
+    },
+    "serviceKeyOrder": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "container_name",
+        "image",
+        "build",
+        "restart",
+        "depends_on",
+        "ports",
+        "expose",
+        "volumes",
+        "environment",
+        "env_file",
+        "networks",
+        "labels",
+        "healthcheck"
+      ],
+      "description": "Order of keys within each service definition."
+    },
+    "serviceKeyGroups": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "default": [
+        ["container_name"],
+        ["image", "build"],
+        ["restart", "depends_on"],
+        ["ports", "expose"],
+        ["volumes"],
+        ["environment", "env_file"],
+        ["networks"],
+        ["labels", "healthcheck"]
+      ],
+      "description": "Ordered groups of service keys. Used when useServiceKeyGroups is enabled, with blank lines between populated groups."
+    },
+    "useServiceKeyGroups": {
+      "type": "boolean",
+      "default": false,
+      "description": "Use service key groups instead of serviceKeyOrder when groups are configured."
+    },
+    "preserveBlankLinesWithinServiceKeyGroups": {
+      "type": "boolean",
+      "default": true,
+      "description": "Preserve blank lines within configured service-key groups and between unknown service keys."
+    },
+    "addDocumentSeparator": {
+      "type": "boolean",
+      "default": false,
+      "description": "Automatically add '---' document separator at the beginning of YAML files."
+    },
+    "addBlankLinesBetweenTopLevelKeys": {
+      "type": "boolean",
+      "default": true,
+      "description": "Add blank lines between top-level keys for better readability."
+    },
+    "addBlankLinesBetweenServices": {
+      "type": "boolean",
+      "default": true,
+      "description": "Add blank lines between services in the services section for better readability."
+    },
+    "removeVersionKey": {
+      "type": "boolean",
+      "default": false,
+      "description": "Automatically remove the 'version' key from Docker Compose files."
+    },
+    "transformKeyValueLists": {
+      "type": "boolean",
+      "default": false,
+      "description": "Transform arrays of key=value strings into standard YAML key-value maps."
+    }
+  }
+}

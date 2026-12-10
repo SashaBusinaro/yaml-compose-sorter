@@ -1,19 +1,30 @@
-name: Test and Publish Extension
+name: Test and Publish
 
 on:
   # Manual fallback: automated publishing lives in release-please.yml because
   # releases created with the automatic GITHUB_TOKEN don't trigger this event.
   workflow_dispatch:
+    inputs:
+      publish_npm:
+        description: "Publish docker-compose-sorter to npm"
+        type: boolean
+        default: true
+      publish_vscode:
+        description: "Package and publish VS Code extension"
+        type: boolean
+        default: true
   release:
     types: [published]
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   build_and_publish:
     runs-on: ubuntu-latest
     env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - name: Checkout Code
@@ -24,6 +35,7 @@ jobs:
         with:
           node-version: 22
           cache: "npm"
+          registry-url: "https://registry.npmjs.org"
 
       - name: Install Dependencies
         run: npm ci
@@ -31,25 +43,51 @@ jobs:
       - name: Check Formatting
         run: npm run format:check
 
-      - name: Run Tests
-        run: xvfb-run -a npm test
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Unit Tests
+        run: npm run test:unit
+
+      - name: Run Integration Tests
+        run: xvfb-run -a npm run test:integration
+
+      # Uses NPM_TOKEN for initial publishing; can be switched to npm Trusted
+      # Publishing (OIDC via id-token: write) once the package exists on npm.
+      - name: Publish npm Package
+        if: (github.event_name != 'workflow_dispatch' || inputs.publish_npm) && env.NPM_TOKEN != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./packages/docker-compose-sorter/package.json').version")"
+          if npm view "docker-compose-sorter@${VERSION}" version >/dev/null 2>&1; then
+            echo "docker-compose-sorter@${VERSION} is already published on npm; skipping."
+          else
+            npm publish --workspace=packages/docker-compose-sorter --provenance --access public
+          fi
 
       - name: Package Extension
-        run: npx @vscode/vsce package --out DockerComposeSorter.vsix
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_vscode
+        working-directory: packages/vscode-extension
+        run: npx @vscode/vsce package --no-dependencies --out DockerComposeSorter.vsix
 
       - name: Attach VSIX to GitHub Release
         if: github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" DockerComposeSorter.vsix --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" packages/vscode-extension/DockerComposeSorter.vsix --clobber
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to Marketplace
-        run: npx @vscode/vsce publish --packagePath DockerComposeSorter.vsix
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_vscode
+        run: npx @vscode/vsce publish --packagePath packages/vscode-extension/DockerComposeSorter.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Publish to Open VSX
-        run: npx ovsx publish DockerComposeSorter.vsix
-        if: env.OVSX_PAT != ''
+        if: (github.event_name != 'workflow_dispatch' || inputs.publish_vscode) && env.OVSX_PAT != ''
+        run: npx ovsx publish packages/vscode-extension/DockerComposeSorter.vsix
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}

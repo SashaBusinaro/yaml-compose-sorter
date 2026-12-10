@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import * as vscode from "vscode";
-import { DOCKER_COMPOSE_SELECTOR, DockerComposeFormattingProvider } from "../../extension";
+import { DOCKER_COMPOSE_SELECTOR, DockerComposeFormattingProvider } from "../src/extension";
 
 suite("Extension and VS Code Integration Test Suite", () => {
   suiteSetup(async () => {
@@ -256,5 +259,171 @@ suite("Extension and VS Code Integration Test Suite", () => {
 
     await vscode.commands.executeCommand("yaml-compose-sorter.sort");
     assert.strictEqual(doc.getText(), "services:\n    app:\n        image: node\n");
+  });
+
+  /*
+   * ========================================================================
+   * 5. Project Config Precedence, Error Handling & Untitled Buffers
+   * ========================================================================
+   */
+  suite("Project Configuration Integration", () => {
+    const tempDirs: string[] = [];
+
+    function makeTempDir(): string {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vscode-compose-sorter-test-"));
+      tempDirs.push(dir);
+      return dir;
+    }
+
+    teardown(async () => {
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+      await vscode.workspace
+        .getConfiguration("yaml-compose-sorter")
+        .update("removeVersionKey", undefined, vscode.ConfigurationTarget.Global);
+      await vscode.workspace
+        .getConfiguration("yaml-compose-sorter")
+        .update("addDocumentSeparator", undefined, vscode.ConfigurationTarget.Global);
+      while (tempDirs.length > 0) {
+        const dir = tempDirs.pop()!;
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    test("Project config overrides VS Code settings including indent", async () => {
+      const dir = makeTempDir();
+      fs.writeFileSync(
+        path.join(dir, ".compose-sorter.json"),
+        JSON.stringify({
+          indent: 4,
+          removeVersionKey: true,
+          addDocumentSeparator: true
+        }),
+        "utf8"
+      );
+
+      const composePath = path.join(dir, "compose.yaml");
+      fs.writeFileSync(
+        composePath,
+        "version: '3.8'\nservices:\n  app:\n    ports:\n      - '80:80'\n    image: nginx\n",
+        "utf8"
+      );
+
+      // Set conflicting VS Code global settings to verify project config wins completely
+      await vscode.workspace
+        .getConfiguration("yaml-compose-sorter")
+        .update("removeVersionKey", false, vscode.ConfigurationTarget.Global);
+      await vscode.workspace
+        .getConfiguration("yaml-compose-sorter")
+        .update("addDocumentSeparator", false, vscode.ConfigurationTarget.Global);
+
+      const provider = new DockerComposeFormattingProvider();
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(composePath));
+
+      const edits = provider.provideDocumentFormattingEdits(
+        doc,
+        { insertSpaces: true, tabSize: 2 },
+        new vscode.CancellationTokenSource().token
+      );
+
+      assert.strictEqual(edits.length, 1);
+      assert.strictEqual(
+        edits[0].newText,
+        "---\nservices:\n    app:\n        image: nginx\n        ports:\n            - '80:80'\n"
+      );
+    });
+
+    test("Invalid project config aborts formatting without falling back to defaults", async () => {
+      const dir = makeTempDir();
+      fs.writeFileSync(
+        path.join(dir, ".compose-sorter.json"),
+        JSON.stringify({ unknownOption: true }),
+        "utf8"
+      );
+
+      const composePath = path.join(dir, "compose.yaml");
+      const original = "services: {}\nversion: '3.8'\n";
+      fs.writeFileSync(composePath, original, "utf8");
+
+      const loggedLines: string[] = [];
+      const mockOutputChannel = {
+        name: "Docker Compose Sorter",
+        append: () => {},
+        appendLine: (line: string) => loggedLines.push(line),
+        clear: () => {},
+        show: () => {},
+        hide: () => {},
+        dispose: () => {},
+        replace: () => {}
+      } as unknown as vscode.OutputChannel;
+
+      const provider = new DockerComposeFormattingProvider(mockOutputChannel);
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(composePath));
+
+      const edits = provider.provideDocumentFormattingEdits(
+        doc,
+        { insertSpaces: true, tabSize: 2 },
+        new vscode.CancellationTokenSource().token
+      );
+
+      assert.deepStrictEqual(edits, [], "Expected formatting to abort with empty edits");
+      assert.strictEqual(doc.getText(), original, "Document must remain unchanged");
+      assert.ok(loggedLines.length > 0, "Expected invalid config error to be logged");
+      assert.ok(loggedLines[0].includes("Invalid project config"));
+
+      // Manual command should also abort and leave document unchanged
+      await vscode.window.showTextDocument(doc);
+      await assert.doesNotReject(async () => {
+        await vscode.commands.executeCommand("yaml-compose-sorter.sort");
+      });
+      assert.strictEqual(
+        doc.getText(),
+        original,
+        "Manual sort must not modify document on invalid config"
+      );
+    });
+
+    test("Untitled document skips filesystem config discovery and uses VS Code settings", async () => {
+      await vscode.workspace
+        .getConfiguration("yaml-compose-sorter")
+        .update("removeVersionKey", true, vscode.ConfigurationTarget.Global);
+
+      const provider = new DockerComposeFormattingProvider();
+      const doc = await vscode.workspace.openTextDocument({
+        language: "yaml",
+        content: "version: '3.8'\nservices:\n  app:\n    image: nginx\n"
+      });
+      assert.strictEqual(doc.uri.scheme, "untitled");
+
+      const resolved = provider.resolveFormattingConfig(doc, 2);
+      assert.strictEqual(resolved.config.removeVersionKey, true);
+      assert.strictEqual(resolved.indent, 2);
+
+      const edits = provider.provideDocumentFormattingEdits(
+        doc,
+        { insertSpaces: true, tabSize: 2 },
+        new vscode.CancellationTokenSource().token
+      );
+      assert.strictEqual(edits.length, 1);
+      assert.strictEqual(edits[0].newText, "services:\n  app:\n    image: nginx\n");
+    });
+
+    test("Out-of-range tabSize (> 16) falls back to 2 spaces instead of throwing", async () => {
+      const provider = new DockerComposeFormattingProvider();
+      const doc = await vscode.workspace.openTextDocument({
+        language: "yaml",
+        content: "services:\n  app:\n    image: nginx\n    container_name: app\n"
+      });
+
+      const edits = provider.provideDocumentFormattingEdits(
+        doc,
+        { insertSpaces: true, tabSize: 24 },
+        new vscode.CancellationTokenSource().token
+      );
+      assert.strictEqual(edits.length, 1);
+      assert.strictEqual(
+        edits[0].newText,
+        "services:\n  app:\n    container_name: app\n    image: nginx\n"
+      );
+    });
   });
 });

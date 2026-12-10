@@ -1,0 +1,16 @@
+.vscode/**
+.vscode-test/**
+node_modules/**
+src/**
+out/**
+test/**
+coverage/**
+esbuild.mjs
+tsconfig*.json
+*.tsbuildinfo
+.vscode-test.*
+**/*.map
+**/*.ts
+*.vsix
+images/*.svg
+**/.DS_Store

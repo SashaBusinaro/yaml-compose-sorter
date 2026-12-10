@@ -4,7 +4,7 @@ import {
   DEFAULT_SERVICE_KEY_ORDER,
   DEFAULT_TOP_LEVEL_KEY_ORDER,
   SorterConfig
-} from "../core";
+} from "../src";
 
 export {
   DEFAULT_CONFIG,

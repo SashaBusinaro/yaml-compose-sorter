@@ -4,9 +4,10 @@ import prettierConfig from "eslint-config-prettier";
 
 export default [
   {
-    files: ["**/*.ts"]
+    ignores: ["**/dist/**", "**/out/**", "**/out-test/**", "**/.vscode-test/**", "**/coverage/**"]
   },
   {
+    files: ["**/*.ts"],
     plugins: {
       "@typescript-eslint": typescriptEslint
     },

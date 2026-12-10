@@ -48,7 +48,11 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - name: Checkout Code
@@ -59,6 +63,7 @@ jobs:
         with:
           node-version: 22
           cache: "npm"
+          registry-url: "https://registry.npmjs.org"
 
       - name: Install Dependencies
         run: npm ci
@@ -66,24 +71,42 @@ jobs:
       - name: Check Formatting
         run: npm run format:check
 
-      - name: Run Tests
-        run: xvfb-run -a npm test
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run Unit Tests
+        run: npm run test:unit
+
+      - name: Run Integration Tests
+        run: xvfb-run -a npm run test:integration
+
+      # Uses NPM_TOKEN for initial publishing; can be switched to npm Trusted
+      # Publishing (OIDC via id-token: write) once the package exists on npm.
+      - name: Publish npm Package
+        if: env.NPM_TOKEN != ''
+        run: npm publish --workspace=packages/docker-compose-sorter --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Package Extension
-        run: npx @vscode/vsce package --out DockerComposeSorter.vsix
+        working-directory: packages/vscode-extension
+        run: npx @vscode/vsce package --no-dependencies --out DockerComposeSorter.vsix
 
       - name: Attach VSIX to GitHub Release
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" DockerComposeSorter.vsix --clobber
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" packages/vscode-extension/DockerComposeSorter.vsix --clobber
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to Marketplace
-        run: npx @vscode/vsce publish --packagePath DockerComposeSorter.vsix
+        run: npx @vscode/vsce publish --packagePath packages/vscode-extension/DockerComposeSorter.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
 
       - name: Publish to Open VSX
-        run: npx ovsx publish DockerComposeSorter.vsix
+        run: npx ovsx publish packages/vscode-extension/DockerComposeSorter.vsix
         if: env.OVSX_PAT != ''
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}

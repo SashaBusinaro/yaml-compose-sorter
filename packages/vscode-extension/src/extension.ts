@@ -1,8 +1,14 @@
 import * as vscode from "vscode";
-import { DockerComposeSorter, SorterConfig, DEFAULT_CONFIG } from "./core";
+import {
+  ConfigError,
+  DEFAULT_CONFIG,
+  DockerComposeSorter,
+  loadProjectConfig,
+  type SorterConfig
+} from "docker-compose-sorter";
 
 // Re-export core types and classes for backward compatibility
-export { DockerComposeSorter, SorterConfig } from "./core";
+export { DockerComposeSorter, type SorterConfig } from "docker-compose-sorter";
 
 // ============================================================================
 // Constants & Configuration
@@ -44,16 +50,17 @@ export function activate(context: vscode.ExtensionContext): void {
 
       const document = editor.document;
       const text = document.getText();
-      const config = formatter.getConfiguration(document);
       const parsedTabSize = Number(editor.options.tabSize);
-      const indent =
+      const fallbackIndent =
         editor.options.insertSpaces !== false &&
         Number.isInteger(parsedTabSize) &&
-        parsedTabSize > 0
+        parsedTabSize > 0 &&
+        parsedTabSize <= 16
           ? parsedTabSize
           : 2;
 
       try {
+        const { config, indent } = formatter.resolveFormattingConfig(document, fallbackIndent);
         const formatted = DockerComposeSorter.sort(text, config, indent);
         if (text === formatted) {
           return;
@@ -97,14 +104,17 @@ export class DockerComposeFormattingProvider implements vscode.DocumentFormattin
     }
 
     const text = document.getText();
-    const config = this.getConfiguration(document);
-    // YAML forbids tab indentation, so fall back to 2 spaces when tabs are requested
-    const indent =
-      options.insertSpaces && Number.isInteger(options.tabSize) && options.tabSize > 0
+    // YAML forbids tab indentation, so fall back to 2 spaces when tabs or out-of-range sizes are requested
+    const fallbackIndent =
+      options.insertSpaces &&
+      Number.isInteger(options.tabSize) &&
+      options.tabSize > 0 &&
+      options.tabSize <= 16
         ? options.tabSize
         : 2;
 
     try {
+      const { config, indent } = this.resolveFormattingConfig(document, fallbackIndent);
       const formatted = DockerComposeSorter.sort(text, config, indent);
 
       if (text === formatted) {
@@ -116,12 +126,35 @@ export class DockerComposeFormattingProvider implements vscode.DocumentFormattin
       return [vscode.TextEdit.replace(fullRange, formatted)];
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
+      const prefix = error instanceof ConfigError ? "Invalid project config" : "Formatting failed";
       this.outputChannel?.appendLine(
-        `[${new Date().toISOString()}] Formatting failed for ${document.fileName}: ${msg}`
+        `[${new Date().toISOString()}] ${prefix} for ${document.fileName}: ${msg}`
       );
       // Silently log to OutputChannel rather than displaying disruptive error popups on save
       return [];
     }
+  }
+
+  public resolveFormattingConfig(
+    document: vscode.TextDocument,
+    fallbackIndent: number
+  ): { config: SorterConfig; indent: number } {
+    if (document.uri.scheme === "file") {
+      const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri);
+      const stopDir = workspaceFolder?.uri.fsPath;
+      const loaded = loadProjectConfig(document.uri.fsPath, stopDir ? { stopDir } : undefined);
+      if (loaded !== null) {
+        return {
+          config: loaded.config,
+          indent: loaded.indent ?? fallbackIndent
+        };
+      }
+    }
+
+    return {
+      config: this.getConfiguration(document),
+      indent: fallbackIndent
+    };
   }
 
   public getConfiguration(scope?: vscode.ConfigurationScope): SorterConfig {
