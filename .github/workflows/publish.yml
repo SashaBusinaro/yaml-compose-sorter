@@ -24,7 +24,6 @@ jobs:
   build_and_publish:
     runs-on: ubuntu-latest
     env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - name: Checkout Code
@@ -33,7 +32,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "npm"
           registry-url: "https://registry.npmjs.org"
 
@@ -55,12 +54,9 @@ jobs:
       - name: Run Integration Tests
         run: xvfb-run -a npm run test:integration
 
-      # Uses NPM_TOKEN for initial publishing; can be switched to npm Trusted
-      # Publishing (OIDC via id-token: write) once the package exists on npm.
+      # Uses npm Trusted Publishing (OIDC via id-token: write, npm >= 11.5.1 on Node 24)
       - name: Publish npm Package
-        if: (github.event_name != 'workflow_dispatch' || inputs.publish_npm) && env.NPM_TOKEN != ''
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_npm
         run: |
           VERSION="$(node -p "require('./packages/docker-compose-sorter/package.json').version")"
           if npm view "docker-compose-sorter@${VERSION}" version >/dev/null 2>&1; then
