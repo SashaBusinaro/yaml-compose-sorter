@@ -1,7 +1,7 @@
 {
   "name": "docker-compose-sorter-monorepo",
   "description": "Monorepo for Docker Compose Sorter library, CLI, and VS Code extension",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "private": true,
   "license": "MIT",
   "workspaces": [

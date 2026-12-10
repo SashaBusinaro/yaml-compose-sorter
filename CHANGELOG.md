@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0](https://github.com/SashaBusinaro/docker-compose-sorter/compare/v1.1.2...v1.2.0) (2026-12-10)
+
+
+### Features
+
+* add standalone docker-compose-sorter CLI, shared config, and monorepo ([#75](https://github.com/SashaBusinaro/docker-compose-sorter/issues/75)) ([d9fdb99](https://github.com/SashaBusinaro/docker-compose-sorter/commit/d9fdb994b020c614ba6da16171ce6f0cc86e157f))
+
 ## [1.1.2](https://github.com/SashaBusinaro/yaml-compose-sorter/compare/v1.1.1...v1.1.2) (2026-10-03)
 
 
